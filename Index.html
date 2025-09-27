@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سیستم تیکت</title>
+<style>
+.hidden { display: none; }
+.ticket { border: 1px solid #ccc; padding: 10px; margin-bottom: 10px; border-radius: 5px; }
+.status-open { color: green; }
+.status-review { color: orange; }
+.status-resolved { color: gray; }
+</style>
+</head>
+<body>
+
+<div id="mainSection">
+  <h2>ارسال تیکت</h2>
+  <input id="name" placeholder="نام" /><br>
+  <input id="email" type="email" placeholder="ایمیل" /><br>
+  <textarea id="issue" placeholder="مشکل"></textarea><br>
+  <button onclick="submitTicket()">ارسال تیکت</button>
+  <hr>
+  <h2>پیگیری تیکت</h2>
+  <input id="trackEmail" placeholder="ایمیل خود را وارد کنید" /><br>
+  <button onclick="trackTicket()">پیگیری</button>
+  <div id="trackResult"></div>
+</div>
+
+<div id="adminSection" class="hidden">
+  <h2>پنل مدیریت</h2>
+  <div id="ticketsList"></div>
+  <button onclick="adminLogout()">خروج</button>
+</div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm'
+
+// جایگزین کن با مقادیر پروژهٔ Supabase خودت
+const SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
+const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ارسال تیکت
+async function submitTicket() {
+  const name = document.getElementById('name').value;
+  const email = document.getElementById('email').value;
+  const issue = document.getElementById('issue').value;
+
+  if (!name || !email || !issue) {
+    alert('لطفاً تمام فیلدها را پر کنید!');
+    return;
+  }
+
+  const { data, error } = await supabase.from('tickets').insert([{
+    name, email, issue, status: 'باز', date: new Date().toISOString().split('T')[0]
+  }]);
+
+  if (error) {
+    alert('خطا: ' + error.message);
+    return;
+  }
+
+  alert('تیکت شما با موفقیت ارسال شد!');
+  document.getElementById('name').value = '';
+  document.getElementById('email').value = '';
+  document.getElementById('issue').value = '';
+}
+
+// پیگیری تیکت‌ها
+async function trackTicket() {
+  const email = document.getElementById('trackEmail').value;
+  const resultDiv = document.getElementById('trackResult');
+
+  if (!email) {
+    resultDiv.innerHTML = '<p style="color: red;">لطفاً ایمیل خود را وارد کنید!</p>';
+    return;
+  }
+
+  const { data: tickets, error } = await supabase
+    .from('tickets')
+    .select('*')
+    .eq('email', email);
+
+  if (error || tickets.length === 0) {
+    resultDiv.innerHTML = '<p style="color: red;">هیچ تیکتی با این ایمیل یافت نشد!</p>';
+    return;
+  }
+
+  let resultHTML = '<div style="background: #e3f2fd; padding: 15px; border-radius: 8px;">';
+  resultHTML += `<h3>تیکت های شما (${tickets.length} عدد):</h3><br>`;
+
+  tickets.forEach(ticket => {
+    let statusClass = '';
+    if (ticket.status === 'حل شده') statusClass = 'status-resolved';
+    else if (ticket.status === 'درحال بررسی') statusClass = 'status-review';
+    else statusClass = 'status-open';
+
+    resultHTML += `
+      <div class="ticket">
+        <div class="ticket-header">
+          <span class="ticket-title">تیکت #${ticket.id}</span>
+          <span class="status ${statusClass}">${ticket.status}</span>
+        </div>
+        <div class="ticket-info">نام کاربری: ${ticket.name}</div>
+        <div class="ticket-info">مشکل: ${ticket.issue}</div>
+        <div class="ticket-date">تاریخ: ${ticket.date}</div>
+      </div>`;
+  });
+
+  resultHTML += '</div>';
+  resultDiv.innerHTML = resultHTML;
+}
+
+// پنل مدیریت
+function adminLogout() {
+  document.getElementById('adminSection').classList.add('hidden');
+  document.getElementById('mainSection').classList.remove('hidden');
+}
+</script>
+</body>
+</html>
